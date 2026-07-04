@@ -1,0 +1,1223 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>POLICE OMEGA | กฎตำรวจ</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg-0:#03050a;
+    --bg-1:#060a16;
+    --bg-2:#0a1224;
+    --blue-1:#0066ff;
+    --blue-2:#00aaff;
+    --blue-3:#00eaff;
+    --ink:#dce8ff;
+    --ink-dim:#7f92b8;
+    --line:rgba(0,170,255,.16);
+    --glass:rgba(10,18,36,.55);
+    --danger:#ff3b5c;
+    --ok:#20e3a2;
+    --header-h:76px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  html{scroll-behavior:smooth;}
+  body{
+    font-family:'Kanit',sans-serif;
+    background:var(--bg-0);
+    color:var(--ink);
+    overflow-x:hidden;
+    cursor:none;
+  }
+  ::selection{background:var(--blue-1);color:#fff;}
+
+  /* ---------- background layers ---------- */
+  #bgCanvas{
+    position:fixed; inset:0; z-index:0;
+    background:
+      radial-gradient(ellipse at 20% 20%, rgba(0,102,255,.16), transparent 55%),
+      radial-gradient(ellipse at 80% 70%, rgba(0,234,255,.10), transparent 55%),
+      linear-gradient(180deg,var(--bg-0),var(--bg-1) 40%,var(--bg-2));
+  }
+  .grid-overlay{
+    position:fixed; inset:0; z-index:1; pointer-events:none;
+    background-image:
+      linear-gradient(rgba(0,170,255,.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,170,255,.05) 1px, transparent 1px);
+    background-size:42px 42px;
+    mask-image:radial-gradient(ellipse at center, black 0%, transparent 75%);
+  }
+  .noise{
+    position:fixed; inset:0; z-index:2; pointer-events:none; opacity:.035;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  /* custom cursor */
+  .cursor{
+    position:fixed; top:0; left:0; width:22px; height:22px;
+    border:1.5px solid var(--blue-3); border-radius:50%;
+    pointer-events:none; z-index:9999; transform:translate(-50%,-50%);
+    transition:width .18s,height .18s,border-color .18s,background .18s;
+    mix-blend-mode:screen;
+  }
+  .cursor-dot{
+    position:fixed; top:0; left:0; width:5px; height:5px; background:var(--blue-3);
+    border-radius:50%; pointer-events:none; z-index:9999; transform:translate(-50%,-50%);
+    box-shadow:0 0 12px 2px var(--blue-3);
+  }
+  .cursor.grow{width:46px; height:46px; background:rgba(0,234,255,.12); border-color:var(--blue-2);}
+
+  a,button{color:inherit;}
+
+  /* ---------- topbar ---------- */
+  header{
+    position:relative; z-index:100;
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 5vw;
+    background:rgba(4,7,15,.55);
+    backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--line);
+  }
+  .brand{display:flex; align-items:center; gap:12px; font-weight:700; letter-spacing:1px; cursor:pointer;}
+  .brand-badge{
+    width:38px; height:38px; border-radius:10px;
+    background:linear-gradient(145deg,var(--blue-1),var(--blue-3));
+    display:flex; align-items:center; justify-content:center;
+    box-shadow:0 0 22px rgba(0,170,255,.55);
+    font-size:18px;
+  }
+  .brand span{font-size:19px;}
+  .brand small{display:block; font-weight:300; color:var(--ink-dim); font-size:11px; letter-spacing:3px;}
+
+  nav ul{list-style:none; display:flex; gap:26px; flex-wrap:wrap;}
+  nav a{
+    position:relative; text-decoration:none; font-size:13.5px; font-weight:400;
+    color:var(--ink-dim); padding:6px 2px; transition:color .25s; cursor:pointer;
+  }
+  nav a::after{
+    content:''; position:absolute; left:0; bottom:-2px; width:0; height:2px;
+    background:linear-gradient(90deg,var(--blue-2),var(--blue-3));
+    transition:width .3s; box-shadow:0 0 8px var(--blue-3);
+  }
+  nav a:hover, nav a.active{color:#fff;}
+  nav a:hover::after, nav a.active::after{width:100%;}
+  .burger{display:none; flex-direction:column; gap:5px; cursor:pointer; z-index:110;}
+  .burger span{width:24px; height:2px; background:var(--blue-3);}
+
+  /* ---------- page shell (app-style, one page visible at a time) ---------- */
+  main{
+    position:relative; z-index:3;
+    height:calc(100vh - var(--header-h));
+    overflow:hidden;
+  }
+  .page{
+    display:none; position:absolute; inset:0; overflow-y:auto;
+    padding:0 6vw 90px; opacity:0; transform:translateY(18px);
+    transition:opacity .5s ease, transform .5s ease;
+  }
+  .page.active{display:block;}
+  .page.active.in{opacity:1; transform:none;}
+  .page-inner{max-width:1200px; margin:0 auto; padding-top:8px;}
+
+  /* ---------- hero ---------- */
+  .hero{
+    position:relative; z-index:3;
+    min-height:calc(100% - 40px); display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:60px 0 40px;
+  }
+  .eyebrow{
+    display:inline-flex; align-items:center; gap:8px;
+    border:1px solid var(--line); padding:6px 16px; border-radius:999px;
+    font-size:12px; letter-spacing:3px; color:var(--blue-3); margin-bottom:26px;
+    background:rgba(0,170,255,.06);
+  }
+  .eyebrow .dot{width:7px; height:7px; border-radius:50%; background:var(--ok); box-shadow:0 0 10px var(--ok); animation:pulse 1.8s infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.3;}}
+
+  .hero h1{
+    font-size:clamp(38px,8vw,88px); font-weight:800; line-height:1.05;
+    background:linear-gradient(180deg,#fff 10%,var(--blue-2) 80%,var(--blue-3));
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    letter-spacing:1px; text-shadow:0 0 60px rgba(0,170,255,.25);
+  }
+  .hero h1 em{font-style:normal; color:var(--blue-3); -webkit-text-fill-color:var(--blue-3);}
+  .hero p{max-width:640px; margin:22px auto 34px; color:var(--ink-dim); font-size:16px; line-height:1.8;}
+
+  .cta-row{display:flex; gap:16px; flex-wrap:wrap; justify-content:center;}
+  .btn{
+    padding:14px 30px; border-radius:12px; font-weight:600; font-size:14px;
+    border:1px solid var(--line); text-decoration:none; letter-spacing:.5px;
+    transition:transform .25s, box-shadow .25s, background .25s;
+    display:inline-block; cursor:pointer;
+  }
+  .btn-solid{background:linear-gradient(120deg,var(--blue-1),var(--blue-3)); box-shadow:0 6px 30px rgba(0,140,255,.35);}
+  .btn-solid:hover{transform:translateY(-3px); box-shadow:0 10px 40px rgba(0,170,255,.55);}
+  .btn-ghost{background:rgba(255,255,255,.02);}
+  .btn-ghost:hover{transform:translateY(-3px); border-color:var(--blue-2); background:rgba(0,170,255,.08);}
+
+  .stat-row{
+    display:flex; gap:46px; flex-wrap:wrap; justify-content:center; margin-top:64px;
+  }
+  .stat{text-align:center;}
+  .stat b{font-size:34px; font-weight:800; color:#fff; display:block;
+    background:linear-gradient(180deg,#fff,var(--blue-3)); -webkit-background-clip:text; background-clip:text; color:transparent;}
+  .stat span{font-size:12px; color:var(--ink-dim); letter-spacing:1px;}
+
+  /* ---------- sections ---------- */
+  .page-block{padding:56px 0;}
+  .page-block + .page-block{border-top:1px solid var(--line);}
+
+  .sec-head{margin-bottom:38px; opacity:0; transform:translateY(24px); transition:all .7s ease;}
+  .sec-head.show{opacity:1; transform:none;}
+  .sec-tag{font-size:12px; letter-spacing:4px; color:var(--blue-3); margin-bottom:10px; text-transform:uppercase;}
+  .sec-head h2{font-size:clamp(26px,4vw,40px); font-weight:700;}
+  .sec-head p{color:var(--ink-dim); margin-top:10px; max-width:640px; line-height:1.7; font-size:15px;}
+
+  /* leadership cards */
+  .lead-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:22px;}
+  .tilt-card{
+    background:var(--glass); border:1px solid var(--line); border-radius:18px; padding:28px 24px;
+    backdrop-filter:blur(10px); position:relative; overflow:hidden;
+    opacity:0; transform:translateY(30px); transition:opacity .6s ease, transform .6s ease;
+    will-change:transform;
+  }
+  .tilt-card.show{opacity:1; transform:none;}
+  .tilt-card::before{
+    content:''; position:absolute; inset:0; border-radius:18px; padding:1px;
+    background:linear-gradient(140deg,rgba(0,170,255,.5),transparent 40%);
+    -webkit-mask:linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+    -webkit-mask-composite:xor; mask-composite:exclude; pointer-events:none;
+  }
+  .rank-icon{
+    width:64px; height:64px; border-radius:14px; margin-bottom:16px;
+    background:linear-gradient(145deg,var(--blue-1),var(--blue-3));
+    display:flex; align-items:center; justify-content:center; font-size:26px;
+    box-shadow:0 8px 24px rgba(0,140,255,.35);
+  }
+  .rank-icon.avatar{overflow:hidden; padding:0;}
+  .rank-icon.avatar img{width:100%; height:100%; object-fit:cover; border-radius:14px; display:block;}
+  .tilt-card h3{font-size:18px; margin-bottom:4px;}
+  .tilt-card .role{color:var(--blue-3); font-size:12px; letter-spacing:1px;}
+
+  /* rule accordion */
+  .accordion{display:flex; flex-direction:column; gap:14px;}
+  .acc-item{
+    border:1px solid var(--line); border-radius:16px; background:var(--glass); overflow:hidden;
+    opacity:0; transform:translateY(24px); transition:opacity .6s ease, transform .6s ease;
+  }
+  .acc-item.show{opacity:1; transform:none;}
+  .acc-head{
+    display:flex; align-items:center; justify-content:space-between; gap:16px;
+    padding:20px 24px; cursor:pointer; user-select:none;
+  }
+  .acc-head-left{display:flex; align-items:center; gap:16px;}
+  .acc-num{
+    width:38px; height:38px; flex:0 0 auto; border-radius:10px; display:flex; align-items:center; justify-content:center;
+    background:rgba(0,170,255,.1); border:1px solid var(--line); color:var(--blue-3); font-weight:700; font-size:13px;
+  }
+  .acc-title{font-weight:500; font-size:16px;}
+  .acc-badge{font-size:11px; padding:4px 10px; border-radius:999px; border:1px solid var(--line); color:var(--ink-dim); white-space:nowrap;}
+  .badge-active{color:var(--ok); border-color:rgba(32,227,162,.4); background:rgba(32,227,162,.08);}
+  .badge-inactive{color:var(--danger); border-color:rgba(255,59,92,.4); background:rgba(255,59,92,.08);}
+  .chev{transition:transform .35s; color:var(--blue-3); font-size:14px;}
+  .acc-item.open .chev{transform:rotate(180deg);}
+  .acc-body{max-height:0; overflow:hidden; transition:max-height .45s ease;}
+  .acc-body-in{padding:0 24px 24px 78px; color:var(--ink-dim); font-size:14.5px; line-height:1.9;}
+  .acc-body-in ul{padding-left:18px; display:flex; flex-direction:column; gap:8px;}
+  .acc-body-in li::marker{color:var(--blue-3);}
+
+  /* two-col rule cards (chase sections) */
+  .chase-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(320px,1fr)); gap:24px;}
+  .chase-card{
+    border-radius:20px; padding:30px; position:relative; overflow:hidden;
+    border:1px solid var(--line); background:var(--glass);
+    opacity:0; transform:translateY(30px); transition:opacity .6s ease, transform .6s ease;
+  }
+  .chase-card.show{opacity:1; transform:none;}
+  .chase-card.gray{box-shadow:inset 0 0 0 1px rgba(150,160,190,.12);}
+  .chase-card.red::before{
+    content:''; position:absolute; inset:-2px; z-index:-1; border-radius:20px;
+    background:linear-gradient(140deg, rgba(255,59,92,.35), transparent 55%);
+  }
+  .chase-tag{display:inline-block; font-size:11px; letter-spacing:2px; padding:5px 12px; border-radius:999px; margin-bottom:16px;}
+  .tag-gray{background:rgba(150,160,190,.12); color:#c3cde0;}
+  .tag-red{background:rgba(255,59,92,.12); color:#ff7a92;}
+  .chase-card h3{font-size:22px; margin-bottom:14px;}
+  .chase-card ul{list-style:none; display:flex; flex-direction:column; gap:12px;}
+  .chase-card li{
+    display:flex; gap:10px; align-items:flex-start; font-size:14.5px; color:var(--ink-dim); line-height:1.7;
+  }
+  .chase-card li::before{content:'▸'; color:var(--blue-3); flex:0 0 auto; margin-top:1px;}
+  .chase-card.red li::before{color:var(--danger);}
+
+  /* tabs */
+  .tab-row{display:flex; gap:10px; flex-wrap:wrap; margin-bottom:28px;}
+  .tab-btn{padding:10px 20px; border-radius:12px; border:1px solid var(--line); background:rgba(255,255,255,.02); color:var(--ink-dim); font-size:14px; cursor:pointer; transition:all .25s; font-family:inherit;}
+  .tab-btn.active{color:#04101f; background:linear-gradient(120deg,var(--blue-1),var(--blue-3)); border-color:transparent; box-shadow:0 6px 20px rgba(0,150,255,.35);}
+  .tab-panel{display:none; opacity:0; transform:translateY(10px); transition:opacity .35s, transform .35s;}
+  .tab-panel.active{display:block;}
+  .tab-panel.active.in{opacity:1; transform:none;}
+
+  /* fine table */
+  .fine-table{width:100%; border-collapse:collapse; border:1px solid var(--line); border-radius:16px; overflow:hidden;}
+  .fine-table th,.fine-table td{padding:14px 18px; text-align:left; font-size:14px; border-bottom:1px solid var(--line);}
+  .fine-table th{background:rgba(0,170,255,.08); color:var(--blue-3); font-weight:500; letter-spacing:.5px; font-size:12px; text-transform:uppercase;}
+  .fine-table tr:last-child td{border-bottom:none;}
+  .fine-table td{color:var(--ink-dim);}
+  .fine-table tr td:first-child{color:var(--ink);}
+  .fine-table tr:hover td{background:rgba(0,170,255,.04);}
+  .fine-table .amt{color:var(--blue-3); font-weight:600;}
+  .table-wrap{overflow-x:auto; border-radius:16px;}
+
+  .fine-list{list-style:none; display:flex; flex-direction:column; gap:12px;}
+  .fine-list li{
+    display:flex; align-items:center; justify-content:space-between; gap:14px; flex-wrap:wrap;
+    padding:16px 20px; border:1px solid var(--line); border-radius:14px; background:var(--glass);
+    font-size:14.5px;
+  }
+  .fine-name{color:var(--ink);}
+  .fine-tags{display:flex; gap:8px; flex-wrap:wrap;}
+  .fine-tag{font-size:12px; padding:5px 12px; border-radius:999px; white-space:nowrap; border:1px solid var(--line);}
+  .fine-tag.money{background:rgba(0,170,255,.1); color:var(--blue-3); border-color:rgba(0,170,255,.25);}
+  .fine-tag.time{background:rgba(255,255,255,.05); color:var(--ink-dim);}
+  .fine-tag.red{background:rgba(255,59,92,.1); color:#ff7a92; border-color:rgba(255,59,92,.3);}
+
+  /* tier / blacklist cards */
+  .tier-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:20px; margin-bottom:22px;}
+  .tier-card{
+    border:1px solid var(--line); border-radius:18px; padding:26px; background:var(--glass);
+    opacity:0; transform:translateY(24px); transition:opacity .6s, transform .6s; text-align:center;
+  }
+  .tier-card.show{opacity:1; transform:none;}
+  .tier-card .tier-label{font-size:12px; letter-spacing:2px; color:var(--ink-dim); margin-bottom:10px;}
+  .tier-card .tier-amt{font-size:25px; font-weight:800; color:var(--blue-3); margin-bottom:4px;}
+  .tier-card.hot .tier-amt{color:#ff7a92;}
+  .tier-card small{color:var(--ink-dim); font-size:12px;}
+  .block-note{color:var(--ink-dim); font-size:13.5px; margin:-6px 0 26px; line-height:1.8;}
+  .sub-h{font-size:16px; font-weight:500; margin:0 0 16px; color:#fff;}
+
+  /* discipline groups */
+  .rule-groups{display:flex; flex-direction:column; gap:18px;}
+  .group-card{
+    border:1px solid var(--line); border-radius:16px; background:var(--glass); padding:24px 26px;
+    opacity:0; transform:translateY(24px); transition:opacity .6s, transform .6s;
+  }
+  .group-card.show{opacity:1; transform:none;}
+  .group-head{display:flex; align-items:center; gap:14px; margin-bottom:14px; flex-wrap:wrap;}
+  .group-range{font-size:12px; padding:5px 12px; border-radius:999px; background:rgba(0,170,255,.1); color:var(--blue-3); border:1px solid rgba(0,170,255,.25); white-space:nowrap;}
+  .group-card h4{font-size:16.5px; font-weight:500;}
+  .group-card p{color:var(--ink-dim); font-size:14.5px; line-height:1.85;}
+  .penalty-badges{display:flex; gap:8px; flex-wrap:wrap; margin-top:14px;}
+  .pbadge{font-size:11.5px; padding:4px 11px; border-radius:999px; border:1px solid var(--line); white-space:nowrap;}
+  .pbadge.warn{color:#ffd166; border-color:rgba(255,209,102,.35); background:rgba(255,209,102,.08);}
+  .pbadge.yellow{color:#ffe066; border-color:rgba(255,224,102,.4); background:rgba(255,224,102,.1);}
+  .pbadge.red{color:var(--danger); border-color:rgba(255,59,92,.4); background:rgba(255,59,92,.08);}
+
+  .legend{display:flex; gap:14px; flex-wrap:wrap; margin-top:26px;}
+  .legend .pbadge{font-size:12.5px; padding:7px 14px;}
+
+  /* footer (inside home page) */
+  .site-footer{
+    position:relative; z-index:3; padding:50px 0 10px; text-align:center; color:var(--ink-dim); font-size:13px;
+    border-top:1px solid var(--line); margin-top:40px;
+  }
+  .site-footer .brand{justify-content:center; margin-bottom:14px; cursor:default;}
+
+  /* back to top */
+  .totop{
+    position:fixed; right:26px; bottom:26px; z-index:60; width:48px; height:48px; border-radius:50%;
+    background:linear-gradient(145deg,var(--blue-1),var(--blue-3)); border:none;
+    display:flex; align-items:center; justify-content:center; font-size:18px; color:#04101f; cursor:pointer;
+    box-shadow:0 8px 30px rgba(0,150,255,.4);
+    opacity:0; pointer-events:none; transform:translateY(10px); transition:all .35s;
+  }
+  .totop.show{opacity:1; pointer-events:auto; transform:none;}
+
+  /* progress bar */
+  .progress{position:fixed; top:0; left:0; height:3px; background:linear-gradient(90deg,var(--blue-1),var(--blue-3)); z-index:200; width:0%; box-shadow:0 0 10px var(--blue-3); transition:width .15s ease;}
+
+  /* page-switch wipe transition */
+  #wipe{
+    position:fixed; top:0; left:-25%; width:150%; height:100%; z-index:800; pointer-events:none;
+    background:linear-gradient(120deg, var(--blue-1) 0%, var(--blue-3) 50%, var(--blue-1) 100%);
+    box-shadow:0 0 140px 20px rgba(0,200,255,.65);
+    transform:skewX(-9deg) translateX(-145%);
+  }
+  @keyframes wipeIn{ to{ transform:skewX(-9deg) translateX(0%); } }
+  @keyframes wipeOut{ from{ transform:skewX(-9deg) translateX(0%);} to{ transform:skewX(-9deg) translateX(145%);} }
+
+  @media(max-width:860px){
+    nav{
+      position:fixed; inset:0 0 0 auto; width:78%; max-width:320px; background:rgba(4,8,16,.97);
+      backdrop-filter:blur(20px); transform:translateX(100%); transition:transform .4s ease;
+      padding:110px 32px; border-left:1px solid var(--line); z-index:105;
+    }
+    nav.open{transform:translateX(0);}
+    nav ul{flex-direction:column; gap:24px;}
+    .burger{display:flex;}
+    body{cursor:auto;}
+    .cursor,.cursor-dot{display:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="cursor" id="cursor"></div>
+<div class="cursor-dot" id="cursorDot"></div>
+<div class="progress" id="progress"></div>
+<div id="wipe"></div>
+
+<canvas id="bgCanvas"></canvas>
+<div class="grid-overlay"></div>
+<div class="noise"></div>
+
+<header id="siteHeader">
+  <div class="brand" data-page="home">
+    <div class="brand-badge">🛡️</div>
+    <div>
+      <span>POLICE OMEGA</span>
+      <small>ROLEPLAY DEPARTMENT</small>
+    </div>
+  </div>
+  <nav id="nav">
+    <ul>
+      <li><a data-page="home" class="active">หน้าแรก</a></li>
+      <li><a data-page="rules">กฎตำรวจ</a></li>
+      <li><a data-page="fines">ค่าปรับ</a></li>
+      <li><a data-page="blacklist">กฎ Blacklist</a></li>
+      <li><a data-page="curfew">พื้นที่เคอร์ฟิว</a></li>
+      <li><a data-page="basic">กฎพื้นฐานตำรวจ</a></li>
+      <li><a data-page="discipline">โทษวินัย</a></li>
+    </ul>
+  </nav>
+  <div class="burger" id="burger"><span></span><span></span><span></span></div>
+</header>
+
+<main>
+
+  <!-- ================= HOME ================= -->
+  <div class="page active in" data-page="home">
+    <div class="page-inner">
+      <div class="hero">
+        <div class="eyebrow"><span class="dot"></span> POLICE OMEGA · ระเบียบปฏิบัติราชการฉบับปรับปรุง</div>
+        <h1>กฎ<em>ตำรวจ</em><br>POLICE OMEGA</h1>
+        <p>ระเบียบและแนวทางปฏิบัติงานของเจ้าหน้าที่ตำรวจ Police Omega รวมทุกหมวดไว้ในที่เดียว
+           อ่านง่าย ค้นเร็ว อัปเดตทันทุกการเปลี่ยนแปลง</p>
+        <div class="cta-row">
+          <a class="btn btn-solid" data-page="rules">เริ่มอ่านกฎ</a>
+          <a class="btn btn-ghost" data-page="rules" data-tab="chase">ดูกฎการไล่ล่า</a>
+        </div>
+        <div class="stat-row">
+          <div class="stat"><b>32</b><span>ข้อกฎการปฏิบัติงาน</span></div>
+          <div class="stat"><b>3</b><span>ผู้บังคับบัญชา</span></div>
+          <div class="stat"><b>10</b><span>หมวดกฎหลัก</span></div>
+          <div class="stat"><b>24/7</b><span>เวลาปฏิบัติหน้าที่</span></div>
+        </div>
+      </div>
+
+      <!-- LEADERSHIP -->
+      <div class="page-block" id="leadership">
+        <div class="sec-head reveal">
+          <div class="sec-tag">Chain of Command</div>
+          <h2>ผู้บังคับบัญชา</h2>
+          <p>รายชื่อผู้บังคับบัญชาที่กำกับดูแลการปฏิบัติงานและการบังคับใช้กฎระเบียบทั้งหมดของหน่วย</p>
+        </div>
+        <div class="lead-grid">
+          <div class="tilt-card reveal">
+            <div class="rank-icon avatar"><img src="img/Dommy%20Wazow.jpg" alt="Dommy Wazow" onerror="this.remove();this.parentElement.textContent='⭐';"></div>
+            <h3>Dommy Wazow</h3><div class="role">POLICE COMMANDER</div>
+          </div>
+          <div class="tilt-card reveal">
+            <div class="rank-icon avatar"><img src="img/Sowin%20Win.jpg" alt="Sowin Win" onerror="this.remove();this.parentElement.textContent='🎖️';"></div>
+            <h3>Sowin Win</h3><div class="role">DEPUTY POLICE COMMANDER</div>
+          </div>
+          <div class="tilt-card reveal">
+            <div class="rank-icon avatar"><img src="img/Victor%20Mustangjpg.jpg" alt="Victor Mustang" onerror="this.remove();this.parentElement.textContent='🎖️';"></div>
+            <h3>Victor Mustang</h3><div class="role">DEPUTY POLICE COMMANDER</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="site-footer">
+        <div class="brand"><div class="brand-badge">🛡️</div><div><span>POLICE OMEGA</span><small>ROLEPLAY DEPARTMENT</small></div></div>
+        <p>เอกสารฉบับนี้จัดทำขึ้นเพื่อการอ้างอิงภายในหน่วยเท่านั้น · ปรับปรุงเนื้อหาใหม่จากหน้า กฎตำรวจ ต้นฉบับ</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= RULES (+ chase / take2 / report / warrant as tabs) ================= -->
+  <div class="page" data-page="rules">
+    <div class="page-inner">
+      <div class="page-block">
+        <div class="sec-head reveal">
+          <div class="sec-tag">Standard Operating Procedure</div>
+          <h2>กฎตำรวจ</h2>
+          <p>แนวทางที่เจ้าหน้าที่ทุกนายต้องปฏิบัติตามอย่างเคร่งครัดระหว่างปฏิบัติหน้าที่ ครอบคลุมตั้งแต่การตรวจค้นจนถึงการควบคุมตัวผู้ต้องหา</p>
+        </div>
+
+        <div class="tab-row" id="rulesTabs">
+          <button class="tab-btn active" data-tab="sop">กฎการปฏิบัติงาน</button>
+          <button class="tab-btn" data-tab="chase">การไล่ล่า</button>
+          <button class="tab-btn" data-tab="take2">บัตร TAKE 2</button>
+          <button class="tab-btn" data-tab="report">รับแจ้งความ</button>
+          <button class="tab-btn" data-tab="warrant">หมายเรียก / หมายจับ</button>
+        </div>
+
+        <!-- SOP -->
+        <div class="tab-panel active in" data-panel="sop">
+          <div class="accordion" id="ruleAccordion">
+            <div class="acc-item reveal">
+              <div class="acc-head">
+                <div class="acc-head-left"><div class="acc-num">01</div><div class="acc-title">การตรวจค้นและพื้นที่ต้องสงสัย</div></div>
+                <div class="chev">▾</div>
+              </div>
+              <div class="acc-body"><div class="acc-body-in">
+                <ul>
+                  <li>เจ้าหน้าที่สามารถเข้าตรวจค้นพื้นที่ที่มีเหตุอันควรสงสัยว่าเกี่ยวข้องกับการกระทำผิดกฎหมาย</li>
+                  <li>ต้องแสดงตนและแจ้งเหตุผลในการตรวจค้นก่อนดำเนินการทุกครั้ง</li>
+                  <li>บันทึกหลักฐานที่พบระหว่างการตรวจค้นให้ครบถ้วนก่อนนำไปใช้ดำเนินคดี</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="acc-item reveal">
+              <div class="acc-head">
+                <div class="acc-head-left"><div class="acc-num">02</div><div class="acc-title">การเก็บและบันทึกหลักฐาน</div></div>
+                <div class="chev">▾</div>
+              </div>
+              <div class="acc-body"><div class="acc-body-in">
+                <ul>
+                  <li>หลักฐานทุกชิ้นต้องมีการบันทึกภาพหรือวิดีโอประกอบก่อนยึด</li>
+                  <li>ห้ามทำลายหรือปกปิดหลักฐานที่เกี่ยวข้องกับคดีโดยเด็ดขาด</li>
+                  <li>ส่งมอบหลักฐานให้หน่วยที่เกี่ยวข้องภายในเวลาที่กำหนด</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="acc-item reveal">
+              <div class="acc-head">
+                <div class="acc-head-left"><div class="acc-num">03</div><div class="acc-title">การใส่กุญแจมือและควบคุมตัว</div></div>
+                <div class="chev">▾</div>
+              </div>
+              <div class="acc-body"><div class="acc-body-in">
+                <ul>
+                  <li>ใส่กุญแจมือผู้ต้องสงสัยทุกครั้งก่อนเคลื่อนย้ายหรือนำส่งสถานี</li>
+                  <li>ตรวจสอบความปลอดภัยของอุปกรณ์ควบคุมตัวก่อนออกเดินทาง</li>
+                  <li>ห้ามใช้กำลังเกินความจำเป็นระหว่างการควบคุมตัว</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="acc-item reveal">
+              <div class="acc-head">
+                <div class="acc-head-left"><div class="acc-num">04</div><div class="acc-title">การนำส่งผู้ต้องหา</div></div>
+                <div class="chev">▾</div>
+              </div>
+              <div class="acc-body"><div class="acc-body-in">
+                <ul>
+                  <li>นำส่งผู้ต้องหาไปยังสถานีตำรวจที่ใกล้ที่สุดโดยไม่ชักช้า</li>
+                  <li>ต้องมีเจ้าหน้าที่อย่างน้อยหนึ่งนายควบคุมตลอดเส้นทาง</li>
+                  <li>รายงานสถานะการนำส่งผ่านวิทยุตลอดการเดินทาง</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="acc-item reveal">
+              <div class="acc-head">
+                <div class="acc-head-left"><div class="acc-num">05</div><div class="acc-title">การเปิดสัญญาณไซเรนก่อนเข้าพื้นที่เสี่ยง</div></div>
+                <div class="chev">▾</div>
+              </div>
+              <div class="acc-body"><div class="acc-body-in">
+                <ul>
+                  <li>ต้องเปิดสัญญาณไซเรนทุกครั้งก่อนเข้าพื้นที่ที่มีความเสี่ยงสูง</li>
+                  <li>แจ้งพิกัดและสถานการณ์ให้ศูนย์วิทยุทราบก่อนเข้าปฏิบัติการ</li>
+                  <li>รอกำลังเสริมหากสถานการณ์เกินขีดความสามารถของหน่วยเดี่ยว</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="acc-item reveal">
+              <div class="acc-head">
+                <div class="acc-head-left"><div class="acc-num">06</div><div class="acc-title">แนวทางการไล่ล่าด้วยยานพาหนะ</div></div>
+                <div class="chev">▾</div>
+              </div>
+              <div class="acc-body"><div class="acc-body-in">
+                <ul>
+                  <li>ปฏิบัติตามเงื่อนไขการไล่ล่าตามระดับคดี (ดูหมวดการไล่ล่าด้านล่าง)</li>
+                  <li>รักษาระยะห่างที่ปลอดภัยเพื่อป้องกันอุบัติเหตุกับผู้ใช้ถนนรายอื่น</li>
+                  <li>ยุติการไล่ล่าทันทีเมื่อครบเงื่อนไขตามกฎที่กำหนด</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="acc-item reveal">
+              <div class="acc-head">
+                <div class="acc-head-left"><div class="acc-num">07</div><div class="acc-title">ข้อพิพาทเรื่องค่าซ่อมยานพาหนะ</div></div>
+                <div class="chev">▾</div>
+              </div>
+              <div class="acc-body"><div class="acc-body-in">
+                <ul>
+                  <li>ตรวจสอบสภาพยานพาหนะก่อนและหลังปฏิบัติการทุกครั้งเพื่อเป็นหลักฐาน</li>
+                  <li>กรณีมีข้อพิพาทให้แจ้งผู้บังคับบัญชาเพื่อพิจารณาไกล่เกลี่ย</li>
+                  <li>บันทึกภาพสภาพยานพาหนะประกอบการเคลมทุกครั้ง</li>
+                </ul>
+              </div></div>
+            </div>
+
+            <div class="acc-item reveal">
+              <div class="acc-head">
+                <div class="acc-head-left"><div class="acc-num">08</div><div class="acc-title">การประเมินสภาพยานพาหนะ</div></div>
+                <div class="chev">▾</div>
+              </div>
+              <div class="acc-body"><div class="acc-body-in">
+                <ul>
+                  <li>ประเมินความเสียหายของยานพาหนะที่เกี่ยวข้องกับคดีตามความเป็นจริง</li>
+                  <li>แจ้งผลการประเมินให้คู่กรณีทราบอย่างโปร่งใส</li>
+                  <li>เก็บรายงานการประเมินไว้เป็นหลักฐานประกอบคดี</li>
+                </ul>
+              </div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CHASE -->
+        <div class="tab-panel" data-panel="chase">
+          <div class="sec-head reveal">
+            <div class="sec-tag">Pursuit Protocol</div>
+            <h2>กฎการไล่ล่า</h2>
+            <p>แบ่งระดับความรุนแรงของการไล่ล่าออกเป็นสองประเภทตามความร้ายแรงของคดี เพื่อกำหนดขอบเขตการใช้กำลังที่เหมาะสม</p>
+          </div>
+          <div class="chase-grid">
+            <div class="chase-card gray reveal">
+              <span class="chase-tag tag-gray">คดีดำ · Black CASE</span>
+              <h3>การไล่ล่าคดีดำ</h3>
+              <ul>
+                <li>จำกัดยานพาหนะที่ร่วมไล่ล่าได้ไม่เกิน 3 คัน และเจ้าหน้าที่ไม่เกิน 6 นาย</li>
+                <li>กรณีไล่ล่าด้วยเท้า เจ้าหน้าที่ต้องลงไปไล่ล่าด้วยเท้า เท่านั้น ห้ามยิงเลเซอร์บนรถ สามารถยิงและจับกุมได้ทันที</li>
+                <li>กรณีไล่ล่าด้วยยานพาหนะ ให้เวลาผู้ต้องหาออกตัว 10 วินาที ก่อนเริ่มยิงยางรถ</li>
+                <li>หากคลาดสายตาจากผู้ต้องหาเกิน2นาที ให้ปิดเคสทันที ต้องมั่นใจว่าเกิน2นาทีแล้ว</li>
+              </ul>
+            </div>
+            <div class="chase-card red reveal">
+              <span class="chase-tag tag-red">คดีแดง · RED CASE</span>
+              <h3>การไล่ล่าคดีแดง</h3>
+              <ul>
+                <li>ไม่มีการประกันตัวในทุกกรณี</li>
+                <li>ไม่จำกัดจำนวนยานพาหนะและเจ้าหน้าที่ที่เข้าร่วมปฏิบัติการ</li>
+                <li>อนุญาตให้ใช้การพุ่งชนและยิงยางเพื่อยุติการไล่ล่าได้ทันที</li>
+                <li>สามารถร้องขอเฮลิคอปเตอร์เข้าสนับสนุนการปฏิบัติการได้</li>
+                <li>สามารถใช้กำลังขั้นสูงสุดตามความเหมาะสมของสถานการณ์</li>
+                <li>กรณีหลบหนีลงน้ำ โดยตั้งใจหรือไม่ตั้งใจ หากไม่ยอมมอบอยู่กับที่ จะถือว่าเป็นคดีแดงทันที สามารถยิงด้วยเลเซอร์และลูกซองยาง เข้าจับกุมได้ทันที และเจ้าหน้าที่สามารถ อุ้มจากในน้ำได้ทันที
+(หมายเหตุ) หากต้องการมอบตัว ตะโกนบอกเจ้าหน้าที่ และ อยู่เฉยๆน่ะจุดนั้น ไม่ว่าเป็น ในน้ำหรือ บนบกอีกฝั่ง</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <!-- TAKE 2 -->
+        <div class="tab-panel" data-panel="take2">
+          <div class="sec-head reveal">
+            <div class="sec-tag">Vehicle Repair Program</div>
+            <h2>บัตร TAKE 2</h2>
+            <p>ระบบบัตรสำหรับขอโอกาสซ่อมแซมยานพาหนะระหว่างการไล่ล่า ปัจจุบันหมวดนี้ถูกระงับการใช้งานชั่วคราว</p>
+          </div>
+          <div class="accordion">
+            <div class="acc-item reveal open">
+              <div class="acc-head">
+                <div class="acc-head-left"><div class="acc-num">🎫</div><div class="acc-title">เงื่อนไขการใช้บัตร TAKE 2</div></div>
+                <div style="display:flex; align-items:center; gap:14px;">
+                  <span class="acc-badge badge-inactive">ปิดใช้งานชั่วคราว</span>
+                  <div class="chev">▾</div>
+                </div>
+              </div>
+              <div class="acc-body" style="max-height:400px;"><div class="acc-body-in">
+                <ul>
+                  <li>ต้องมีเจ้าหน้าที่เข้าร่วมปฏิบัติการอย่างน้อย 6 นายจึงจะเปิดใช้บัตรได้</li>
+                  <li>สิทธิ์การใช้บัตรจะสิ้นสุดเมื่อยางรถถูกยิงแตกครบ 3 เส้น</li>
+                  <li>ผู้ขับขี่ต้องเป็นฝ่ายร้องขออนุญาตใช้สิทธิ์ด้วยตนเอง</li>
+                  <li>เงื่อนไขทั้งหมดไม่สามารถต่อรองหรือเปลี่ยนแปลงได้</li>
+                  <li>มีปัจจัยตัดสิทธิ์เฉพาะกรณีตามดุลยพินิจของเจ้าหน้าที่ควบคุมสถานการณ์</li>
+                </ul>
+              </div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- REPORT -->
+        <div class="tab-panel" data-panel="report">
+          <div class="sec-head reveal">
+            <div class="sec-tag">Complaint Intake</div>
+            <h2>การรับแจ้งความ</h2>
+            <p>หลักเกณฑ์การรับแจ้งความและมาตรฐานหลักฐานขั้นต่ำที่ผู้แจ้งต้องเตรียมมาเพื่อให้เจ้าหน้าที่ดำเนินการต่อ</p>
+          </div>
+          <div class="accordion">
+            <div class="acc-item reveal">
+              <div class="acc-head"><div class="acc-head-left"><div class="acc-num">01</div><div class="acc-title">มาตรฐานหลักฐานขั้นต่ำ</div></div><div class="chev">▾</div></div>
+              <div class="acc-body"><div class="acc-body-in"><ul>
+                <li>ต้องมีภาพแคปหน้าจอเต็มจอเป็นหลักฐานอย่างน้อย 1 ภาพ</li>
+                <li>หลักฐานต้องแสดงการซื้อขาย ข้อความสนทนา หรือทะเบียนยานพาหนะที่เกี่ยวข้องอย่างชัดเจน</li>
+              </ul></div></div>
+            </div>
+            <div class="acc-item reveal">
+              <div class="acc-head"><div class="acc-head-left"><div class="acc-num">02</div><div class="acc-title">กรณีไม่มีหลักฐาน</div></div><div class="chev">▾</div></div>
+              <div class="acc-body"><div class="acc-body-in"><ul>
+                <li>หากไม่มีหลักฐานประกอบ เจ้าหน้าที่จะบันทึกลงบันทึกประจำวันเท่านั้น</li>
+                <li>จะยังไม่ดำเนินการสืบสวนต่อจนกว่าจะมีหลักฐานเพิ่มเติม</li>
+              </ul></div></div>
+            </div>
+            <div class="acc-item reveal">
+              <div class="acc-head"><div class="acc-head-left"><div class="acc-num">03</div><div class="acc-title">กรณียานพาหนะถูกโจรกรรม</div></div><div class="chev">▾</div></div>
+              <div class="acc-body"><div class="acc-body-in"><ul>
+                <li>ต้องแสดงหลักฐานการครอบครองยานพาหนะโดยทันทีเพื่อให้เจ้าหน้าที่ดำเนินการ</li>
+              </ul></div></div>
+            </div>
+            <div class="acc-item reveal">
+              <div class="acc-head"><div class="acc-head-left"><div class="acc-num">04</div><div class="acc-title">ขั้นตอนหลังรับแจ้งความ</div></div><div class="chev">▾</div></div>
+              <div class="acc-body"><div class="acc-body-in"><ul>
+                <li>เจ้าหน้าที่จะประเมินหลักฐานและแจ้งผลเบื้องต้นให้ผู้แจ้งทราบภายในเวลาอันสมควร</li>
+              </ul></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- WARRANT -->
+        <div class="tab-panel" data-panel="warrant">
+          <div class="sec-head reveal">
+            <div class="sec-tag">Summons &amp; Warrants</div>
+            <h2>หมายเรียก / หมายจับ</h2>
+            <p>ขั้นตอนการออกหมายเรียกก่อนนำไปสู่การออกหมายจับ และผลทางกฎหมายของสถานะผู้ต้องหาหลบหนี</p>
+          </div>
+          <div class="accordion">
+            <div class="acc-item reveal">
+              <div class="acc-head"><div class="acc-head-left"><div class="acc-num">01</div><div class="acc-title">รอบการออกหมายเรียก</div></div><div class="chev">▾</div></div>
+              <div class="acc-body"><div class="acc-body-in"><ul>
+                <li>ออกหมายเรียกทั้งหมด 3 ครั้ง ห่างกันครั้งละ 15 นาที</li>
+                <li>หากผู้ถูกเรียกไม่มาตามหมายครบทั้ง 3 ครั้ง จะออกหมายจับทันที</li>
+              </ul></div></div>
+            </div>
+            <div class="acc-item reveal">
+              <div class="acc-head"><div class="acc-head-left"><div class="acc-num">02</div><div class="acc-title">สถานะผู้ต้องหาหลบหนี (Wanted)</div></div><div class="chev">▾</div></div>
+              <div class="acc-body"><div class="acc-body-in"><ul>
+                <li>เมื่อมีสถานะ Wanted สิทธิคุ้มครองทางกฎหมายทั้งหมดจะถูกระงับโดยทันที</li>
+                <li>เจ้าหน้าที่สามารถดำเนินการจับกุมได้ทุกช่องทางตามความเหมาะสม</li>
+              </ul></div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FINES ================= -->
+  <div class="page" data-page="fines">
+    <div class="page-inner">
+      <div class="page-block">
+        <div class="sec-head reveal">
+          <div class="sec-tag">Fine Schedule</div>
+          <h2>ค่าปรับ</h2>
+          <p>อัตราค่าปรับและเวลาคุมขังของแต่ละความผิด แบ่งตามระดับความร้ายแรงเพื่อให้เจ้าหน้าที่ใช้อ้างอิงได้รวดเร็ว</p>
+        </div>
+
+        <div class="tab-row" id="fineTabs">
+          <button class="tab-btn active" data-tab="illegal">ของผิดกฎหมาย</button>
+          <button class="tab-btn" data-tab="general">คดีทั่วไป</button>
+          <button class="tab-btn" data-tab="redcase">คดีแดง</button>
+        </div>
+
+        <div class="tab-panel active in" data-panel="illegal">
+          <div class="table-wrap">
+            <table class="fine-table">
+              <thead><tr><th>รายการ</th><th>ค่าปรับ</th><th>เวลาคุมขัง</th><th>หมายเหตุ</th></tr></thead>
+              <tbody>
+                <tr><td>ปูน (Cement)</td><td class="amt">3,500 / หน่วย</td><td>5 นาที</td><td>ครอบครอง 2 หน่วยขึ้นไป ปรับ 7,000 + คุมขัง 10 นาที</td></tr>
+                <tr><td>แคทนิป (Catnip)</td><td class="amt">2,000 / หน่วย</td><td>5 นาที</td><td>—</td></tr>
+                <tr><td>แคทนิปแพ็ค (Catnip Pack)</td><td class="amt">4,000 / หน่วย</td><td>5 นาที</td><td>—</td></tr>
+                <tr><td>เงินสกปรก (Dirty Money)</td><td class="amt">อัตรา 1 : 15</td><td>5 นาที</td><td>เงินแดงตีมูลค่า 15 เท่าของเงินเขียว</td></tr>
+                <tr><td>Cap</td><td class="amt">6,000 / หน่วย</td><td>10 นาที</td><td>—</td></tr>
+                <tr><td>Compound V</td><td class="amt">7,500 / หน่วย</td><td>10 นาที</td><td>—</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="tab-panel" data-panel="general">
+          <ul class="fine-list">
+            <li><span class="fine-name">พยายามหลบหนี</span><span class="fine-tags"><span class="fine-tag money">1,500</span><span class="fine-tag time">คุมขัง 10 นาที</span></span></li>
+            <li><span class="fine-name">หลบหนีออกนอกเมือง</span><span class="fine-tags"><span class="fine-tag money">10,000</span><span class="fine-tag time">คุมขัง 30 นาที</span></span></li>
+            <li><span class="fine-name">เข้าพื้นที่เสี่ยงโดยไม่ได้รับอนุญาต</span><span class="fine-tags"><span class="fine-tag money">1,000</span><span class="fine-tag time">คุมขัง 10 นาที</span></span></li>
+            <li><span class="fine-name">ก่อความไม่สงบ</span><span class="fine-tags"><span class="fine-tag money">10,000</span><span class="fine-tag time">คุมขัง 20 นาที</span></span></li>
+            <li><span class="fine-name">ก่อเหตุระหว่างมีคดีค้างอยู่</span><span class="fine-tags"><span class="fine-tag money">20,000</span><span class="fine-tag time">คุมขัง 15 นาที</span></span></li>
+            <li><span class="fine-name">ก่อเสียงดังรบกวน</span><span class="fine-tags"><span class="fine-tag money">10,000</span><span class="fine-tag time">คุมขัง 20 นาที</span></span></li>
+            <li><span class="fine-name">โชว์อาวุธในที่สาธารณะ</span><span class="fine-tags"><span class="fine-tag money">10,000</span><span class="fine-tag time">คุมขัง 20 นาที</span><span class="fine-tag time">เตือนก่อน 2 ครั้ง</span></span></li>
+            <li><span class="fine-name">ทะเลาะวิวาท</span><span class="fine-tags"><span class="fine-tag money">10,000</span><span class="fine-tag time">คุมขัง 10 นาที</span></span></li>
+            <li><span class="fine-name">เปลือย / อนาจาร</span><span class="fine-tags"><span class="fine-tag money">5,000</span><span class="fine-tag time">เตือนก่อน 2 ครั้ง</span></span></li>
+          </ul>
+        </div>
+
+        <div class="tab-panel" data-panel="redcase">
+          <ul class="fine-list">
+            <li><span class="fine-name">ปลอมตัวเป็นเจ้าหน้าที่รัฐ</span><span class="fine-tags"><span class="fine-tag red">50,000</span><span class="fine-tag time">คุมขัง 60 นาที</span></span></li>
+            <li><span class="fine-name">สวมหน้ากากปกปิดใบหน้า</span><span class="fine-tags"><span class="fine-tag red">50,000</span><span class="fine-tag time">คุมขัง 60 นาที</span></span></li>
+            <li><span class="fine-name">พยายามติดสินบนเจ้าหน้าที่</span><span class="fine-tags"><span class="fine-tag red">30,000</span><span class="fine-tag time">คุมขัง 60 นาที</span></span></li>
+            <li><span class="fine-name">ขโมยยานพาหนะ</span><span class="fine-tags"><span class="fine-tag red">15,000</span><span class="fine-tag time">คุมขัง 30 นาที</span><span class="fine-tag time">ต้องคืนทรัพย์</span></span></li>
+            <li><span class="fine-name">หลบหนีหลังถูกจับกุม</span><span class="fine-tags"><span class="fine-tag red">30,000</span><span class="fine-tag time">คุมขัง 30 นาที</span></span></li>
+            <li><span class="fine-name">หลบหนีขึ้นเขา / ลงน้ำ</span><span class="fine-tags"><span class="fine-tag red">50,000</span><span class="fine-tag time">คุมขัง 30 นาที</span></span></li>
+            <li><span class="fine-name">ใช้ Emote ในทางที่ผิด</span><span class="fine-tags"><span class="fine-tag red">500,000</span><span class="fine-tag time">คุมขังตามความผิดจริง</span></span></li>
+            <li><span class="fine-name">ฉ้อโกง</span><span class="fine-tags"><span class="fine-tag red">50,000</span><span class="fine-tag time">คุมขัง 30 นาที</span></span></li>
+            <li><span class="fine-name">ออกจากสตอรี่กลางคัน</span><span class="fine-tags"><span class="fine-tag red">50,000</span></span></li>
+            <li><span class="fine-name">ทำลายทรัพย์สินราชการ</span><span class="fine-tags"><span class="fine-tag red">20,000</span><span class="fine-tag time">คุมขัง 30 นาที</span></span></li>
+            <li><span class="fine-name">ทำร้ายเจ้าหน้าที่ (ไม่ถึงแก่ชีวิต)</span><span class="fine-tags"><span class="fine-tag red">50,000</span><span class="fine-tag time">คุมขัง 30 นาที</span></span></li>
+            <li><span class="fine-name">ทำร้ายเจ้าหน้าที่ถึงแก่ชีวิต</span><span class="fine-tags"><span class="fine-tag red">200,000</span><span class="fine-tag time">คุมขัง 60 นาที</span></span></li>
+            <li><span class="fine-name">ย้ายศพแบบห่อ</span><span class="fine-tags"><span class="fine-tag red">100,000</span><span class="fine-tag time">คุมขัง 30 นาที</span></span></li>
+            <li><span class="fine-name">ย้ายศพแบบไม่ห่อ</span><span class="fine-tags"><span class="fine-tag red">50,000</span><span class="fine-tag time">คุมขัง 20 นาที</span></span></li>
+            <li><span class="fine-name">หมิ่นเจ้าหน้าที่</span><span class="fine-tags"><span class="fine-tag red">100,000 / คำ</span><span class="fine-tag time">คุมขัง 30 นาที</span></span></li>
+            <li><span class="fine-name">ขัดขวางการปฏิบัติหน้าที่</span><span class="fine-tags"><span class="fine-tag red">50,000</span><span class="fine-tag time">คุมขัง 30 นาที</span></span></li>
+            <li><span class="fine-name">ก่อเหตุระหว่างสตอรี่ที่ประกาศทางการ</span><span class="fine-tags"><span class="fine-tag red">1,000,000</span><span class="fine-tag time">คุมขัง 200 นาที</span></span></li>
+            <li><span class="fine-name">หลบหนีเข้าพื้นที่กบฏ</span><span class="fine-tags"><span class="fine-tag red">200,000</span><span class="fine-tag time">คุมขัง 60 นาที</span></span></li>
+            <li><span class="fine-name">แหกคุก</span><span class="fine-tags"><span class="fine-tag red">100,000</span><span class="fine-tag time">คุมขัง 30 นาที</span></span></li>
+            <li><span class="fine-name">ทำผิดคดีแดงตั้งแต่ 3 ครั้งขึ้นไป</span><span class="fine-tags"><span class="fine-tag red">สูงสุด 300,000</span><span class="fine-tag time">คุมขัง 60 นาที</span></span></li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= BLACKLIST ================= -->
+  <div class="page" data-page="blacklist">
+    <div class="page-inner">
+      <div class="page-block">
+        <div class="sec-head reveal">
+          <div class="sec-tag">Zero Tolerance</div>
+          <h2>กฎ Blacklist</h2>
+          <p>มาตรการขั้นสูงสุดสำหรับผู้กระทำผิดร้ายแรงต่อเจ้าหน้าที่ ครอบคลุมการทำร้ายร่างกายและการจัดการศพโดยมิชอบ</p>
+        </div>
+
+        <h3 class="sub-h">1. ทำร้ายเจ้าหน้าที่</h3>
+        <div class="tier-grid">
+          <div class="tier-card reveal"><div class="tier-label">ประชาชน</div><div class="tier-amt">300,000</div><small>ต่อคน</small></div>
+          <div class="tier-card reveal"><div class="tier-label">ครอบครัว</div><div class="tier-amt">500,000</div><small>ต่อคน</small></div>
+          <div class="tier-card hot reveal"><div class="tier-label">แก๊ง</div><div class="tier-amt">1,000,000</div><small>ต่อคน</small></div>
+        </div>
+        <p class="block-note">บังคับใช้เฉพาะพื้นที่ Mission Row, Sandy Shores, Paleto Bay และจุดคุมขังผู้ต้องหา</p>
+
+        <h3 class="sub-h">2. จัดการศพเจ้าหน้าที่โดยมิชอบ</h3>
+        <div class="tier-grid">
+          <div class="tier-card hot reveal"><div class="tier-label">ย้าย / กักขังศพ</div><div class="tier-amt">1,000,000</div><small>ต่อศพ · ขึ้น Blacklist ทันที</small></div>
+          <div class="tier-card hot reveal"><div class="tier-label">ขัดขวางการทำงานเจ้าหน้าที่</div><div class="tier-amt">2,000,000</div><small>ต่อคน</small></div>
+        </div>
+
+        <h3 class="sub-h">3. การบังคับใช้และบทลงโทษขั้นบันได</h3>
+        <div class="accordion">
+          <div class="acc-item reveal">
+            <div class="acc-head"><div class="acc-head-left"><div class="acc-num">⚠️</div><div class="acc-title">เงื่อนไขการบังคับใช้</div></div><div class="chev">▾</div></div>
+            <div class="acc-body"><div class="acc-body-in"><ul>
+              <li>เจ้าหน้าที่สามารถจับกุมผู้ติด Blacklist ได้ทันทีด้วยกำลังสูงสุดเมื่อพบตัว</li>
+              <li>ค่าปรับและโทษจำคูณสองทุก 24 ชั่วโมงที่ยังไม่ชำระ สูงสุดไม่เกิน 5 เท่า</li>
+              <li>ระหว่างติดสถานะ Blacklist จะเสียสิทธิคุ้มครองทางกฎหมายทั้งหมด และรับโทษจำคูณสองจนกว่าจะชำระค่าปรับครบ</li>
+              <li>เจ้าหน้าที่ได้รับอำนาจพิเศษเพิ่มเติม รวมถึงสิทธิ์ทำลายยานพาหนะและการใช้อาวุธ</li>
+            </ul></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= CURFEW ================= -->
+  <div class="page" data-page="curfew">
+    <div class="page-inner">
+      <div class="page-block">
+        <div class="sec-head reveal">
+          <div class="sec-tag">Public Order Zone</div>
+          <h2>กฎพื้นที่เคอร์ฟิว</h2>
+          <p>มาตรการเคลียร์พื้นที่เมื่อเจ้าหน้าที่คาดว่าจะเกิดอันตราย หรือพบเหตุทะเลาะวิวาท ความขัดแย้งระหว่างแก๊ง หรือครอบครัว</p>
+        </div>
+        <div class="chase-grid">
+          <div class="chase-card gray reveal">
+            <span class="chase-tag tag-gray">วัตถุประสงค์</span>
+            <h3>เหตุผลการเปิดเคอร์ฟิว</h3>
+            <ul>
+              <li>เปิดใช้เมื่อเจ้าหน้าที่คาดการณ์ว่าจะเกิดอันตรายต่อการปฏิบัติการ</li>
+              <li>ใช้ควบคุมสถานการณ์กรณีมีข้อพิพาทสาธารณะ ความขัดแย้งแก๊ง หรือเหตุทะเลาะภายในครอบครัวที่ลุกลาม</li>
+              <li>เมื่อประกาศเขตเคอร์ฟิวแล้ว ทุกคนต้องหยุดการกระทำทั้งหมดและอพยพออกจากพื้นที่ทันที</li>
+            </ul>
+          </div>
+          <div class="chase-card red reveal">
+            <span class="chase-tag tag-red">เงื่อนไขจับกุมในเขต</span>
+            <h3>พฤติกรรมที่ถูกจับกุมทันที</h3>
+            <ul>
+              <li>แบกหรือลากศพในเขตเคอร์ฟิว</li>
+              <li>ยังคงต่อสู้กันต่อหลังเปิดเขต</li>
+              <li>ด่าทอหรือก่อเหตุผิดกฎหมายซ้ำ</li>
+              <li>แสดงความไม่เคารพต่อเจ้าหน้าที่ / ขับรถทับศพ / บีบแตรยั่วยุ</li>
+              <li>ใช้น้ำมันใกล้ศพ หรือใช้ Emote ยั่วยุ</li>
+              <li>ไม่ยอมเก็บอาวุธ หรือไม่มีทีท่าว่าจะออกจากพื้นที่</li>
+            </ul>
+          </div>
+        </div>
+        <div class="accordion" style="margin-top:22px;">
+          <div class="acc-item reveal">
+            <div class="acc-head"><div class="acc-head-left"><div class="acc-num">⏱</div><div class="acc-title">ขั้นตอนการบังคับใช้</div></div><div class="chev">▾</div></div>
+            <div class="acc-body"><div class="acc-body-in"><ul>
+              <li>เจ้าหน้าที่ที่ถูกทำร้ายระหว่างสลายการชุมนุมสามารถใช้กระสุนยางได้</li>
+              <li>หากมียานพาหนะขับเข้าเขตเคอร์ฟิว เจ้าหน้าที่สามารถยิงจากบนรถได้</li>
+              <li>เปิดเขตแล้วมีเวลาอพยพ 15 วินาที หากฝ่าฝืนจะถูกยิงและจับกุมทันที</li>
+              <li>เจ้าหน้าที่สามารถยิงผู้ที่อยู่ในเขตได้ทุกคนโดยไม่มีข้อยกเว้น</li>
+              <li>ผู้ที่ถูกใส่กุญแจมือแล้วหลบหนียังคงถูกดำเนินคดีตามกฎหมาย</li>
+              <li>บุคคลภายนอกที่ไม่เกี่ยวข้องแต่เข้ามาในเขตจะถูกดำเนินคดีเช่นกัน</li>
+              <li>เจ้าหน้าที่ที่ถูกทำร้ายมีสิทธิ์ใช้กำลังขั้นสูงสุด</li>
+            </ul></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= BASIC ================= -->
+  <div class="page" data-page="basic">
+    <div class="page-inner">
+      <div class="page-block">
+        <div class="sec-head reveal">
+          <div class="sec-tag">Officer Standards</div>
+          <h2>กฎพื้นฐานตำรวจ</h2>
+          <p>ข้อกำหนดพื้นฐาน เงื่อนไขการเป็นเจ้าหน้าที่ และแนวทางการลาพักของหน่วย Police Omega</p>
+        </div>
+        <div class="accordion">
+          <div class="acc-item reveal">
+            <div class="acc-head"><div class="acc-head-left"><div class="acc-num">01</div><div class="acc-title">อัตลักษณ์ การแต่งกาย และการปฏิบัติหน้าที่</div></div><div class="chev">▾</div></div>
+            <div class="acc-body"><div class="acc-body-in"><ul>
+              <li>ตั้งชื่อ Steam ขึ้นต้นด้วย [PD] ให้ตรงกับชื่อผู้ใช้ Discord</li>
+              <li>แต่งกายด้วยเครื่องแบบตำรวจพร้อมสัญลักษณ์หน่วยงานครบถ้วน</li>
+              <li>วันศุกร์-เสาร์-อาทิตย์ แต่งกายลำลองได้หากสวมปลอกแขนแสดงตน</li>
+              <li>ห้ามสวมชุดมาสคอตขณะปฏิบัติหน้าที่</li>
+              <li>เข้าวิทยุสื่อสารตลอดเวลาที่อยู่ในเมือง</li>
+              <li>แสดงตนด้วยชื่อและยศทุกครั้งขณะสอบสวน</li>
+              <li>ปฏิบัติหน้าที่อย่างเป็นกลาง ไม่ลำเอียงหรือทุจริต</li>
+              <li>ให้ความสำคัญกับความปลอดภัยของประชาชนเป็นอันดับแรก</li>
+            </ul></div></div>
+          </div>
+          <div class="acc-item reveal">
+            <div class="acc-head"><div class="acc-head-left"><div class="acc-num">02</div><div class="acc-title">เงื่อนไขการเป็นเจ้าหน้าที่</div></div><div class="chev">▾</div></div>
+            <div class="acc-body"><div class="acc-body-in"><ul>
+              <li>ทำงานขั้นต่ำวันละ 3 ชั่วโมง หรือสัปดาห์ละ 21 ชั่วโมง</li>
+              <li>ห้ามออกจากเวรระหว่างเวลา 18:00-00:00 น.</li>
+              <li>ขาดงานติดต่อกันเกิน 7 วันโดยไม่แจ้งล่วงหน้า มีผลให้พ้นสภาพและต้องรอสมัครใหม่</li>
+              <li>ต้องยื่นใบลาทุกครั้งหากติดภารกิจนอกเกม (OOC)</li>
+              <li>ห้ามข้องแวะแก๊งหรือช่วยเหลือผู้กระทำผิด และห้ามเล่นพนันขณะปฏิบัติหน้าที่</li>
+              <li>ห้ามมีหนี้สินค้างก่อนเข้าทำงาน และห้ามเปิดเผยพิกัด GPS ตำรวจ/แพทย์ต่อสาธารณะ</li>
+              <li>ห้ามใช้เมนูตำรวจโดยไม่ได้รับอนุญาต และต้องคืนอุปกรณ์ทั้งหมดเมื่อพ้นสภาพเจ้าหน้าที่</li>
+              <li>ทดลองงาน 5 วัน มีสิทธิ์สอบเพียงครั้งเดียว จากนั้นต้องทำสัญญาขั้นต่ำ 1 เดือน</li>
+              <li>ต้องทำงานครบ 30 วันเป็นอย่างน้อยจึงจะลาออกได้ ลาออกก่อนกำหนดมีค่าปรับ 5,000,000 (ไม่ติดแบนสมัครใหม่)</li>
+              <li>ต้องเว้นระยะ 7 วันก่อนเข้าร่วมองค์กรอื่น</li>
+            </ul></div></div>
+          </div>
+          <div class="acc-item reveal">
+            <div class="acc-head"><div class="acc-head-left"><div class="acc-num">03</div><div class="acc-title">ข้อปฏิบัติการลาพักร้อน</div></div><div class="chev">▾</div></div>
+            <div class="acc-body"><div class="acc-body-in"><ul>
+              <li>เจ้าหน้าที่ที่ถูกปลดแล้วไม่สามารถอ้างสังกัดหน่วยงานได้อีก</li>
+              <li>ต้องปิดสตอรี่ที่ค้างอยู่ให้เรียบร้อยก่อนกลับเข้าปฏิบัติหน้าที่</li>
+              <li>เจ้าหน้าที่ที่ถูกลงโทษทางวินัยสามารถลาได้ 1-2 วันต่อเดือน</li>
+              <li>กลับจากการลาช้ากว่ากำหนด ปรับวันละ 100,000</li>
+            </ul></div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= DISCIPLINE ================= -->
+  <div class="page" data-page="discipline">
+    <div class="page-inner">
+      <div class="page-block">
+        <div class="sec-head reveal">
+          <div class="sec-tag">Code of Conduct</div>
+          <h2>โทษวินัย</h2>
+          <p>บทลงโทษทางวินัยของเจ้าหน้าที่ แบ่งเป็นกลุ่มตามลักษณะความผิด พร้อมระดับบทลงโทษที่เกี่ยวข้อง (รวม 33 ข้อ)</p>
+        </div>
+        <div class="rule-groups">
+          <div class="group-card reveal">
+            <div class="group-head"><span class="group-range">ข้อ 1-4</span><h4>การปฏิบัติหน้าที่บกพร่อง</h4></div>
+            <p>ครอบคลุมการละเลยหน้าที่ในช่วงเวลา 19:00-00:00 น. การขัดคำสั่งผู้บังคับบัญชา การประพฤติตัวไม่เหมาะสมหน้ากรมหรือต่อหน้าสาธารณะ และการฝ่าฝืนระเบียบการใช้วิทยุ</p>
+            <div class="penalty-badges"><span class="pbadge warn">ตักเตือน</span><span class="pbadge warn">ปรับ 300,000</span><span class="pbadge red">ไล่ออก</span></div>
+          </div>
+          <div class="group-card reveal">
+            <div class="group-head"><span class="group-range">ข้อ 5-7</span><h4>มาตรฐานยานพาหนะและความประพฤติ</h4></div>
+            <p>ห้ามปล่อยให้ยานพาหนะของหน่วยสูญหายหรือถูกนำไปใช้ผิดวัตถุประสงค์ การใช้รถของผู้อื่นต้องได้รับอนุญาตก่อน และต้องสื่อสารอย่างสุภาพกับทั้งแก๊งและประชาชนทั่วไป</p>
+            <div class="penalty-badges"><span class="pbadge warn">ปรับ</span><span class="pbadge yellow">ใบเหลือง</span></div>
+          </div>
+          <div class="group-card reveal">
+            <div class="group-head"><span class="group-range">ข้อ 8-14</span><h4>ความผิดร้ายแรง</h4></div>
+            <p>ครอบคลุมการยุ่งเกี่ยวกับสารเสพติดขณะปฏิบัติหน้าที่ การข้องแวะกับแก๊ง การใช้อาวุธผิดวัตถุประสงค์ การเปิดเผยพิกัด GPS การแจกจ่ายหลักฐานคดี การใช้ระบบตรวจค้นตามอำเภอใจ และการลดโทษ/ค่าปรับโดยไม่มีเหตุผลอันควร</p>
+            <div class="penalty-badges"><span class="pbadge red">ใบแดง</span><span class="pbadge red">ไล่ออกทันที</span></div>
+          </div>
+          <div class="group-card reveal">
+            <div class="group-head"><span class="group-range">ข้อ 15-17</span><h4>การลงโทษแบบขั้นบันได</h4></div>
+            <p>ความผิดครั้งแรกจะได้รับการตักเตือนหรือปรับ หากทำผิดซ้ำจะถูกไล่ออกทันที เจ้าหน้าที่ที่ถูกต่อเวลาปฏิบัติหน้าที่มีสิทธิ์ยื่นอุทธรณ์ได้ ส่วนผู้ที่ใช้การลาเพื่อหลบเลี่ยงบทลงโทษจะได้รับใบแดงและถูกแบนถาวรจากหน่วยงาน</p>
+            <div class="penalty-badges"><span class="pbadge warn">ตักเตือน</span><span class="pbadge red">ใบแดง + แบนถาวร</span></div>
+          </div>
+          <div class="group-card reveal">
+            <div class="group-head"><span class="group-range">ข้อ 18-33</span><h4>มาตรฐานเพิ่มเติม</h4></div>
+            <p>ครอบคลุมการเข้าร่วมประชุม (ขาดตั้งแต่ 3 ครั้งขึ้นไปมีผลไล่ออก) การทุจริตคดี ความสัมพันธ์ส่วนตัวในที่ทำงาน ข้อพิพาทระหว่างปฏิบัติการ ข้อจำกัดยศในการใช้ยานพาหนะ การใช้เฮลิคอปเตอร์ และข้อห้ามเล่นพนันซึ่งมีผลให้ได้รับใบแดงทันที</p>
+            <div class="penalty-badges"><span class="pbadge warn">ปรับ</span><span class="pbadge yellow">ใบเหลือง</span><span class="pbadge red">ใบแดง</span></div>
+          </div>
+        </div>
+        <div class="legend">
+          <span class="pbadge warn">ตักเตือน / ปรับ 300,000-500,000</span>
+          <span class="pbadge yellow">ใบเหลือง — ความผิดเล็กน้อย</span>
+          <span class="pbadge red">ใบแดง — ไล่ออก / แบนถาวร</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<button class="totop" id="totop">↑</button>
+
+<script>
+/* ---------- custom cursor ---------- */
+const cursor = document.getElementById('cursor');
+const dot = document.getElementById('cursorDot');
+let mx=innerWidth/2, my=innerHeight/2, cx=mx, cy=my;
+window.addEventListener('mousemove', e=>{
+  mx=e.clientX; my=e.clientY;
+  dot.style.left=mx+'px'; dot.style.top=my+'px';
+});
+(function loop(){
+  cx += (mx-cx)*0.18; cy += (my-cy)*0.18;
+  cursor.style.left=cx+'px'; cursor.style.top=cy+'px';
+  requestAnimationFrame(loop);
+})();
+function bindCursorTargets(){
+  document.querySelectorAll('a,button,.tilt-card,.acc-head,.tier-card,.group-card,.tab-btn').forEach(el=>{
+    if(el._cursorBound) return;
+    el._cursorBound = true;
+    el.addEventListener('mouseenter',()=>cursor.classList.add('grow'));
+    el.addEventListener('mouseleave',()=>cursor.classList.remove('grow'));
+  });
+}
+bindCursorTargets();
+
+/* ---------- particle network background reacting to mouse ---------- */
+const canvas = document.getElementById('bgCanvas');
+const ctx = canvas.getContext('2d');
+let W,H, particles=[];
+const MOUSE = {x:innerWidth/2, y:innerHeight/2};
+function resize(){
+  W=canvas.width=innerWidth; H=canvas.height=innerHeight;
+  const count = Math.min(90, Math.floor((W*H)/18000));
+  particles = Array.from({length:count}, ()=>({
+    x:Math.random()*W, y:Math.random()*H,
+    vx:(Math.random()-0.5)*0.35, vy:(Math.random()-0.5)*0.35,
+    r:Math.random()*1.6+0.6
+  }));
+}
+window.addEventListener('resize', resize);
+window.addEventListener('mousemove', e=>{ MOUSE.x=e.clientX; MOUSE.y=e.clientY; });
+resize();
+
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  const grd = ctx.createRadialGradient(MOUSE.x,MOUSE.y,0,MOUSE.x,MOUSE.y, Math.max(W,H)*0.55);
+  grd.addColorStop(0,'rgba(0,120,255,0.10)');
+  grd.addColorStop(1,'rgba(0,0,0,0)');
+  ctx.fillStyle=grd;
+  ctx.fillRect(0,0,W,H);
+
+  for(const p of particles){
+    const dx = p.x-MOUSE.x, dy = p.y-MOUSE.y;
+    const dist = Math.sqrt(dx*dx+dy*dy);
+    if(dist<140){
+      const force = (140-dist)/140*0.6;
+      p.vx += (dx/dist||0)*force*0.04;
+      p.vy += (dy/dist||0)*force*0.04;
+    }
+    p.x+=p.vx; p.y+=p.vy;
+    p.vx*=0.98; p.vy*=0.98;
+    if(p.x<0||p.x>W) p.vx*=-1;
+    if(p.y<0||p.y>H) p.vy*=-1;
+    p.x=Math.max(0,Math.min(W,p.x));
+    p.y=Math.max(0,Math.min(H,p.y));
+  }
+  for(let i=0;i<particles.length;i++){
+    const a=particles[i];
+    ctx.beginPath();
+    ctx.arc(a.x,a.y,a.r,0,Math.PI*2);
+    ctx.fillStyle='rgba(0,200,255,0.55)';
+    ctx.fill();
+    for(let j=i+1;j<particles.length;j++){
+      const b=particles[j];
+      const d=Math.hypot(a.x-b.x,a.y-b.y);
+      if(d<120){
+        ctx.beginPath();
+        ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
+        ctx.strokeStyle=`rgba(0,170,255,${0.14*(1-d/120)})`;
+        ctx.lineWidth=1;
+        ctx.stroke();
+      }
+    }
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+
+/* ---------- header height sync ---------- */
+const headerEl = document.getElementById('siteHeader');
+function syncHeaderHeight(){
+  document.documentElement.style.setProperty('--header-h', headerEl.offsetHeight + 'px');
+}
+window.addEventListener('resize', syncHeaderHeight);
+syncHeaderHeight();
+
+/* ---------- scroll progress + back-to-top (scoped to active page) ---------- */
+const progress = document.getElementById('progress');
+const totopBtn = document.getElementById('totop');
+const mainEl = document.querySelector('main');
+function updateProgress(){
+  const active = document.querySelector('.page.active');
+  if(!active) return;
+  const max = active.scrollHeight - active.clientHeight;
+  const pct = max>0 ? (active.scrollTop/max)*100 : 0;
+  progress.style.width = pct+'%';
+  totopBtn.classList.toggle('show', active.scrollTop>400);
+}
+mainEl.addEventListener('scroll', updateProgress, true);
+totopBtn.addEventListener('click', ()=>{
+  const active = document.querySelector('.page.active');
+  if(active) active.scrollTo({top:0, behavior:'smooth'});
+});
+
+/* ---------- reveal on scroll ---------- */
+const io = new IntersectionObserver(entries=>{
+  entries.forEach(en=>{
+    if(en.isIntersecting){ en.target.classList.add('show'); io.unobserve(en.target); }
+  });
+},{threshold:0.15});
+function observeReveals(root){
+  root.querySelectorAll('.reveal, .tier-card, .group-card').forEach(el=> io.observe(el));
+}
+observeReveals(document);
+
+/* ---------- generic tab system (fine schedule + rules sub-tabs) ---------- */
+function wireTabs(rowId){
+  const row = document.getElementById(rowId);
+  if(!row) return;
+  const scope = row.parentElement;
+  row.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=> activateTab(rowId, btn.dataset.tab));
+  });
+}
+function activateTab(rowId, tabName){
+  const row = document.getElementById(rowId);
+  if(!row) return;
+  const scope = row.parentElement;
+  row.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===tabName));
+  scope.querySelectorAll(':scope > .tab-panel').forEach(p=>{
+    p.classList.remove('active','in');
+  });
+  const target = scope.querySelector(`:scope > .tab-panel[data-panel="${tabName}"]`);
+  if(target){
+    target.classList.add('active');
+    requestAnimationFrame(()=> target.classList.add('in'));
+    observeReveals(target);
+  }
+}
+wireTabs('fineTabs');
+wireTabs('rulesTabs');
+
+/* ---------- accordion ---------- */
+document.querySelectorAll('.acc-item').forEach(item=>{
+  const head = item.querySelector('.acc-head');
+  const body = item.querySelector('.acc-body');
+  head.addEventListener('click', ()=>{
+    const isOpen = item.classList.contains('open');
+    if(isOpen){
+      item.classList.remove('open');
+      body.style.maxHeight = 0;
+    } else {
+      item.classList.add('open');
+      body.style.maxHeight = body.scrollHeight+'px';
+    }
+  });
+});
+
+/* ---------- card tilt ---------- */
+document.querySelectorAll('.tilt-card, .chase-card, .tier-card').forEach(card=>{
+  card.addEventListener('mousemove', e=>{
+    const r = card.getBoundingClientRect();
+    const px = (e.clientX-r.left)/r.width-0.5;
+    const py = (e.clientY-r.top)/r.height-0.5;
+    card.style.transform = `perspective(700px) rotateY(${px*8}deg) rotateX(${-py*8}deg) translateY(-4px)`;
+  });
+  card.addEventListener('mouseleave', ()=>{ card.style.transform=''; });
+});
+
+/* ---------- page router with wipe transition ---------- */
+const wipeEl = document.getElementById('wipe');
+let currentPage = 'home';
+let isSwitching = false;
+
+function runWipe(mid){
+  isSwitching = true;
+  wipeEl.style.animation = 'none';
+  void wipeEl.offsetWidth;
+  wipeEl.style.animation = 'wipeIn .42s cubic-bezier(.76,0,.24,1) forwards';
+  setTimeout(()=>{
+    mid();
+    wipeEl.style.animation = 'none';
+    void wipeEl.offsetWidth;
+    wipeEl.style.animation = 'wipeOut .42s cubic-bezier(.76,0,.24,1) forwards';
+    setTimeout(()=>{ isSwitching = false; }, 420);
+  }, 420);
+}
+
+function setNavActive(pageId){
+  document.querySelectorAll('nav a[data-page]').forEach(a=>{
+    a.classList.toggle('active', a.dataset.page === pageId);
+  });
+}
+
+function goToPage(pageId, tabName){
+  if(isSwitching) return;
+  if(pageId === currentPage){
+    if(tabName){
+      const rowId = pageId === 'rules' ? 'rulesTabs' : null;
+      if(rowId) activateTab(rowId, tabName);
+    }
+    navEl.classList.remove('open');
+    return;
+  }
+  runWipe(()=>{
+    document.querySelectorAll('.page.active').forEach(p=>{ p.classList.remove('active','in'); });
+    const next = document.querySelector(`.page[data-page="${pageId}"]`);
+    if(!next) return;
+    next.classList.add('active');
+    next.scrollTop = 0;
+    requestAnimationFrame(()=> next.classList.add('in'));
+    observeReveals(next);
+    currentPage = pageId;
+    setNavActive(pageId);
+    updateProgress();
+    if(tabName){
+      const rowId = pageId === 'rules' ? 'rulesTabs' : null;
+      if(rowId) activateTab(rowId, tabName);
+    }
+  });
+  navEl.classList.remove('open');
+}
+
+document.querySelectorAll('[data-page]').forEach(el=>{
+  el.addEventListener('click', (e)=>{
+    e.preventDefault();
+    goToPage(el.dataset.page, el.dataset.tab);
+  });
+});
+
+/* ---------- nav mobile toggle ---------- */
+const burger = document.getElementById('burger');
+const navEl = document.getElementById('nav');
+burger.addEventListener('click', ()=> navEl.classList.toggle('open'));
+</script>
+</body>
+</html>
